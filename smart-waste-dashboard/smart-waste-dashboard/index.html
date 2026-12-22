@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1512" />
+  <title>EcoTrack — Smart Waste Operations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#top"><span class="brand-mark">✳</span><span>eco<span class="brand-light">track</span><small>SMART WASTE OPERATIONS</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <nav>
+        <a class="nav-item active" href="#overview"><span>▦</span> Overview</a>
+        <a class="nav-item" href="#bins"><span>♧</span> Bin monitoring</a>
+        <a class="nav-item" href="#analytics"><span>⌁</span> Analytics</a>
+        <a class="nav-item" href="#alerts"><span>◉</span> Alerts <b id="navAlertCount">0</b></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="eco-card"><div class="eco-icon">♻</div><strong>Cleaner spaces,<br>smarter cities.</strong><p>Every timely pickup makes a difference.</p><div class="eco-line"><i></i></div></div>
+        <div class="profile"><div class="avatar">AD</div><div><strong>Administrator</strong><small>Operations team</small></div><span class="profile-dots">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main" id="top">
+      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Overview</b></div><div class="top-actions"><div class="live-pill"><i></i><span id="headerConnection">DEMO MODE</span></div><div class="date-chip" id="todayLabel">—</div></div></header>
+      <section class="page-heading" id="overview"><div><div class="eyebrow">MONITOR · OPTIMIZE · SUSTAIN</div><h1>Waste operations,<br><em>under control.</em></h1><p class="subtitle">A real-time view of your connected smart bins and collection readiness.</p></div><div class="heading-art"><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-bin">♻</div><span class="art-spark spark-a">✦</span><span class="art-spark spark-b">✧</span></div></section>
+
+      <section class="kpi-grid">
+        <article class="kpi-card"><div class="kpi-top"><span>TOTAL SMART BINS</span><span class="kpi-icon">▤</span></div><div class="kpi-value" id="totalBins">4</div><div class="kpi-foot"><span class="dot green"></span> Devices registered</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>AVERAGE FILL LEVEL</span><span class="kpi-icon">◒</span></div><div class="kpi-value"><span id="avgFill">42</span><small>%</small></div><div class="kpi-foot">Across all monitored bins</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>NEEDS ATTENTION</span><span class="kpi-icon warn-icon">!</span></div><div class="kpi-value" id="attentionCount">1</div><div class="kpi-foot"><span class="dot amber"></span> Above 80% capacity</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>ONLINE DEVICES</span><span class="kpi-icon">⌁</span></div><div class="kpi-value"><span id="onlineCount">4</span><small> / <span id="onlineTotal">4</span></small></div><div class="kpi-foot"><span class="dot green"></span> Receiving sensor data</div></article>
+      </section>
+
+      <section class="content-grid" id="bins">
+        <div class="panel bins-panel"><div class="section-head"><div><div class="eyebrow">DEVICE NETWORK</div><h2>Bin monitoring</h2><p>Live capacity across your locations</p></div><div class="filter-wrap"><select id="statusFilter" aria-label="Filter bins"><option value="all">All bins</option><option value="critical">Needs collection</option><option value="normal">Healthy</option></select><button class="icon-button" id="refreshBtn" title="Refresh view">↻</button></div></div><div class="bin-grid" id="binGrid"></div></div>
+        <aside class="panel alert-panel" id="alerts"><div class="section-head compact"><div><div class="eyebrow">LIVE NOTIFICATIONS</div><h2>Activity feed</h2></div><span class="alert-count" id="alertCount">0 NEW</span></div><div class="alert-list" id="alertList"></div><button class="text-button" id="clearAlerts">Clear acknowledged alerts <span>→</span></button></aside>
+      </section>
+
+      <section class="bottom-grid" id="analytics">
+        <article class="panel chart-panel"><div class="section-head"><div><div class="eyebrow">CAPACITY OVER TIME</div><h2>Fill-level analytics</h2><p>Recent readings from the bin network</p></div><span class="chart-legend"><i></i> Average fill</span></div><div class="chart-wrap"><canvas id="levelChart" aria-label="Average bin fill level over time" role="img"></canvas></div><div class="chart-foot"><span>OLDER</span><span>LIVE READINGS</span></div></article>
+        <article class="panel connection-panel"><div class="section-head compact"><div><div class="eyebrow">DEVICE LINK</div><h2>MQTT connection</h2></div><span class="connection-symbol">⌁</span></div><div class="connection-status"><span class="connection-indicator" id="connectionIndicator"></span><div><strong id="connectionTitle">Demo data active</strong><small id="connectionSub">Live MQTT is not connected</small></div></div><div class="config-row"><label for="brokerUrl">BROKER WEBSOCKET URL</label><input id="brokerUrl" value="wss://broker.hivemq.com:8884/mqtt" spellcheck="false"></div><div class="config-row"><label for="topicFilter">TOPIC SUBSCRIPTION</label><input id="topicFilter" value="smartbin/+/data" spellcheck="false"></div><div class="connection-buttons"><button class="button-primary" id="connectBtn">Connect MQTT</button><button class="button-quiet" id="demoBtn">Use demo data</button></div><p class="connection-note" id="connectionNote">Configure your Wokwi ESP32 to publish JSON data to the topic above.</p></article>
+      </section>
+      <footer><span>ECOTRACK <b>·</b> SMART WASTE MANAGEMENT</span><span>Built for cleaner, more efficient communities <b>✳</b></span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

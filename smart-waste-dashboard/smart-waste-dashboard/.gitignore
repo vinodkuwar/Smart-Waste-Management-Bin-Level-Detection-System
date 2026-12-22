@@ -1,0 +1,17 @@
+# VS Code settings
+.vscode/
+
+# Dependencies
+node_modules/
+
+# Environment and secrets
+.env
+.env.*
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

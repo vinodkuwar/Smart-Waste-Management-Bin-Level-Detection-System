@@ -1,0 +1,46 @@
+const $ = (id) => document.getElementById(id);
+const bins = new Map();
+const alerts = [];
+const history = [];
+let client = null;
+let mode = 'demo';
+let toastTimer;
+const seed = [
+  {id:'BIN-001',location:'Main campus · Block A',level:34,temp:28.4,hum:61},
+  {id:'BIN-002',location:'Library · East entrance',level:86,temp:29.1,hum:58},
+  {id:'BIN-003',location:'Cafeteria · Service lane',level:52,temp:30.2,hum:64},
+  {id:'BIN-004',location:'Sports complex · Gate 2',level:21,temp:27.8,hum:55}
+];
+seed.forEach(x=>bins.set(x.id,{...x,online:true,lastSeen:Date.now()}));
+function status(level){return level>80?'high':level>=50?'mid':'good'}
+function statusText(level){return level>80?'COLLECTION DUE':level>=50?'FILLING':'NORMAL'}
+function fmtTime(ts){return new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function showToast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
+function render(){
+ const list=[...bins.values()];const avg=list.length?Math.round(list.reduce((s,b)=>s+b.level,0)/list.length):0;const critical=list.filter(b=>b.level>80).length;
+ $('totalBins').textContent=list.length;$('avgFill').textContent=avg;$('attentionCount').textContent=critical;$('onlineCount').textContent=list.filter(b=>b.online).length;$('onlineTotal').textContent=list.length;$('navAlertCount').textContent=alerts.filter(a=>!a.ack).length;
+ const filter=$('statusFilter').value;const shown=list.filter(b=>filter==='all'||(filter==='critical'?b.level>80:b.level<=80));
+ $('binGrid').innerHTML=shown.map(b=>{const s=status(b.level);return `<article class="bin-card"><div class="bin-card-head"><div class="bin-symbol">♧</div><div><div class="bin-name">${esc(b.id)}</div><div class="bin-location">${esc(b.location||'Connected smart bin')}</div></div><span class="status-tag ${s}">${statusText(b.level)}</span></div><div class="bin-level-row"><strong>${Math.round(b.level)}%</strong><span>CAPACITY USED</span></div><div class="progress"><i class="${s}" style="width:${Math.max(0,Math.min(100,b.level))}%"></i></div><div class="bin-meta"><span>Temp <b>${num(b.temp)}°C</b></span><span>Humidity <b>${num(b.hum)}%</b></span><span>${b.online?'● Online':'○ Offline'}</span></div></article>`}).join('')||'<div class="empty-state">No bins match this filter.</div>';
+ $('alertCount').textContent=`${alerts.filter(a=>!a.ack).length} NEW`;
+ $('alertList').innerHTML=alerts.slice(0,8).map(a=>`<div class="alert-item ${a.level==='info'?'info':''}"><div class="alert-mark">${a.level==='info'?'✓':'!'}</div><div class="alert-copy"><strong>${esc(a.title)}</strong><p>${esc(a.message)}</p><small>${fmtTime(a.time)} · ${a.ack?'Acknowledged':'Awaiting action'}</small></div>${a.ack?'':`<button class="ack-btn" data-ack="${a.id}">ACK</button>`}</div>`).join('')||'<div class="empty-state">No alerts yet. Your bins are looking good.</div>';
+ drawChart();
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function num(v){return Number.isFinite(Number(v))?Number(v).toFixed(1):'—'}
+function addAlert(title,message,level='warning'){alerts.unshift({id:Date.now()+Math.random(),title,message,level,time:Date.now(),ack:false});if(alerts.length>30)alerts.pop()}
+function applyReading(id,payload){
+ if(!id)return;let b=bins.get(id)||{id,location:'MQTT connected device',level:0,temp:null,hum:null,online:true};const previous=Number(b.level)||0;
+ const level=Number(payload.level??payload.fillLevel??payload.fill_level);if(!Number.isFinite(level))return;
+ b.level=Math.max(0,Math.min(100,level));b.temp=payload.temp??payload.temperature??b.temp;b.hum=payload.hum??payload.humidity??b.hum;b.online=true;b.lastSeen=Date.now();bins.set(id,b);
+ if(previous<=80&&b.level>80)addAlert(`${id} needs collection`,`Fill level reached ${Math.round(b.level)}%. Please schedule pickup.`);
+ history.push({time:Date.now(),value:[...bins.values()].reduce((s,x)=>s+x.level,0)/bins.size});if(history.length>32)history.shift();render();
+}
+function drawChart(){const canvas=$('levelChart');if(!canvas)return;const rect=canvas.getBoundingClientRect();const dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,rect.width*dpr);canvas.height=Math.max(1,rect.height*dpr);const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);const w=rect.width,h=rect.height;const pad={l:25,r:8,t:10,b:18};const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;ctx.font='9px DM Sans';ctx.fillStyle='#a2ada4';ctx.strokeStyle='#edf1ed';ctx.lineWidth=1;
+ [0,25,50,75,100].forEach(v=>{const y=pad.t+ch-(v/100)*ch;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(v+'%',0,y+3)});
+ let vals=history.length?history.map(x=>x.value):[...bins.values()].map(x=>x.level);if(vals.length===1)vals=[vals[0],vals[0]];if(!vals.length)vals=[0,0];const points=vals.map((v,i)=>({x:pad.l+(i/(Math.max(1,vals.length-1)))*cw,y:pad.t+ch-(v/100)*ch}));const grad=ctx.createLinearGradient(0,pad.t,0,h);grad.addColorStop(0,'rgba(77,151,102,.22)');grad.addColorStop(1,'rgba(77,151,102,0)');ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.lineTo(points.at(-1).x,pad.t+ch);ctx.lineTo(points[0].x,pad.t+ch);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle='#4f9869';ctx.lineWidth=2;ctx.stroke();points.slice(-1).forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,Math.PI*2);ctx.fillStyle='#4f9869';ctx.fill()});}
+function setMode(next){mode=next;const live=next==='live';$('headerConnection').textContent=live?'MQTT CONNECTED':'DEMO MODE';$('connectionTitle').textContent=live?'MQTT connection active':'Demo data active';$('connectionSub').textContent=live?'Subscribed and listening for sensor messages':'Live MQTT is not connected';$('connectionIndicator').classList.toggle('online',live);$('connectBtn').textContent=live?'Disconnect MQTT':'Connect MQTT';$('connectionNote').textContent=live?'Listening for JSON sensor payloads. Keep your Wokwi publisher running.':'Configure your Wokwi ESP32 to publish JSON data to the topic above.';}
+function connectMqtt(){if(client){client.end(true);client=null;setMode('demo');showToast('MQTT disconnected');return}const url=$('brokerUrl').value.trim(),topic=$('topicFilter').value.trim();if(!url||!topic){showToast('Enter broker URL and topic');return}if(!window.mqtt){showToast('MQTT library did not load. Check internet access.');return}try{setMode('connecting');$('connectionTitle').textContent='Connecting…';$('connectionSub').textContent=url;client=mqtt.connect(url,{connectTimeout:10000,reconnectPeriod:3000,clean:true,clientId:'ecotrack_'+Math.random().toString(16).slice(2,10)});client.on('connect',()=>{setMode('live');client.subscribe(topic,{qos:0},err=>{if(err)showToast('Subscription failed');else showToast('Connected · subscribed to '+topic)})});client.on('message',(topicName,message)=>{try{const parts=topicName.split('/');const id=parts.length>=3?parts[1]:'BIN-001';const payload=JSON.parse(message.toString());applyReading(id,payload)}catch(e){console.warn('Invalid MQTT JSON payload',e)}});client.on('reconnect',()=>{$('connectionTitle').textContent='Reconnecting…'});client.on('error',err=>{console.error(err);$('connectionTitle').textContent='Connection error';$('connectionSub').textContent='Check broker URL and network';showToast('MQTT connection error')});client.on('close',()=>{if(client){setMode('demo')}})}catch(e){console.error(e);client=null;setMode('demo');showToast('Could not start MQTT connection')}}
+function demoTick(){if(mode!=='demo')return;for(const b of bins.values()){const delta=(Math.random()-.48)*2.3;b.level=Math.max(8,Math.min(96,b.level+delta));b.temp=Math.max(23,Math.min(35,(Number(b.temp)||28)+(Math.random()-.5)*.3));b.hum=Math.max(40,Math.min(75,(Number(b.hum)||58)+(Math.random()-.5)*.8));b.online=true;b.lastSeen=Date.now()}history.push({time:Date.now(),value:[...bins.values()].reduce((s,x)=>s+x.level,0)/bins.size});if(history.length>32)history.shift();render()}
+$('connectBtn').addEventListener('click',connectMqtt);$('demoBtn').addEventListener('click',()=>{if(client){client.end(true);client=null}setMode('demo');showToast('Demo data enabled')});$('statusFilter').addEventListener('change',render);$('refreshBtn').addEventListener('click',()=>{render();showToast('Dashboard refreshed')});$('clearAlerts').addEventListener('click',()=>{for(let i=alerts.length-1;i>=0;i--)if(alerts[i].ack)alerts.splice(i,1);render()});$('alertList').addEventListener('click',e=>{const btn=e.target.closest('[data-ack]');if(!btn)return;const a=alerts.find(x=>String(x.id)===btn.dataset.ack);if(a){a.ack=true;render();showToast('Alert acknowledged')}});
+$('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+seed.forEach(b=>history.push({time:Date.now(),value:[...bins.values()].reduce((s,x)=>s+x.level,0)/bins.size}));addAlert('BIN-002 needs collection','Fill level is at 86%. Please schedule pickup.');addAlert('Network initialized','4 smart bins are available in demonstration mode.','info');setMode('demo');render();setInterval(demoTick,4500);window.addEventListener('resize',drawChart);

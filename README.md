@@ -15,6 +15,56 @@ EcoTrack demonstrates how connected sensors can help monitor waste-bin capacity 
 
 The dashboard starts in **demo mode**, so you can explore the interface without hardware. For live readings, connect an ESP32/Wokwi publisher to the MQTT broker and topic configured in the dashboard.
 
+## Project screenshots
+
+Explore the project interface and implementation through the screenshots stored in this repository's `images/` folder.
+
+<p align="center">
+  <img src="images/a1.png" alt="Smart Waste Management project screenshot 1" width="85%">
+</p>
+
+<p align="center">
+  <em>Project preview</em>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/a2.png" alt="Project screenshot 2" width="100%">
+      <br><sub>Project view 2</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/a3.png" alt="Project screenshot 3" width="100%">
+      <br><sub>Project view 3</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="images/a4.png" alt="Project screenshot 4" width="100%">
+      <br><sub>Project view 4</sub>
+    </td>
+    <td align="center">
+      <img src="images/a9.png" alt="Project screenshot 5" width="100%">
+      <br><sub>Project view 5</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="images/a11.png" alt="Project screenshot 6" width="100%">
+      <br><sub>Project view 6</sub>
+    </td>
+    <td align="center">
+      <img src="images/a12.png" alt="Project screenshot 7" width="100%">
+      <br><sub>Project view 7</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="images/a13.png" alt="Smart Waste Management project screenshot 8" width="75%">
+  <br><sub>Additional project view</sub>
+</p>
+
 ## Features
 
 - Ultrasonic measurement and estimated bin fill level (0–100%).
